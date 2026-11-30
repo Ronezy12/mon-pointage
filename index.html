@@ -2661,6 +2661,13 @@ let callbackCounter = 0;
 let synchronisationTimer = null;
 let historiqueCourant = [];
 
+/* Une variable « let » n'est pas visible via window : on l'expose en lecture
+   pour les modules externes (correction, oubli de pointage). */
+Object.defineProperty(window, "historiqueCourant", {
+  configurable: true,
+  get: () => historiqueCourant
+});
+
 let googleRendered = false;
 let googleLoadStarted = false;
 

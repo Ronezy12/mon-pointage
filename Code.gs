@@ -522,7 +522,9 @@ function parseMinutes_(value) {
 function minutesFromHHMM_(s) {
   const m = String(s || "").match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return null;
-  return Number(m[1])*60+Number(m[2]);
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h*60+min;
 }
 
 function formatDuree_(minutes) {

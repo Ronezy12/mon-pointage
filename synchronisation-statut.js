@@ -13,7 +13,7 @@ var original=window.chargerTout;
 if(typeof original==="function"){
  window.chargerTout=async function(){
   window.aLHSync.loading();
-  try{var result=await original();window.aLHSync.ok();return result}catch(e){window.aLHSync.error();throw e}
+  try{var result=await original();var failed=Array.isArray(result)&&result.some(function(r){return r&&r.status==="rejected"});if(failed)window.aLHSync.error();else window.aLHSync.ok();return result}catch(e){window.aLHSync.error();throw e}
  };
 }
 })();
