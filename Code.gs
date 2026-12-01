@@ -522,7 +522,9 @@ function parseMinutes_(value) {
 function minutesFromHHMM_(s) {
   const m = String(s || "").match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return null;
-  return Number(m[1])*60+Number(m[2]);
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h*60+min;
 }
 
 function formatDuree_(minutes) {
@@ -790,4 +792,165 @@ function creerPlanning() {
 function mettreAJourTypesJours() {
   mettreAJourTypesJours_();
   return "Types de jours mis à jour.";
+}
+
+/* =========================================================
+   MISE EN FORME DU CLASSEUR (à lancer à la main dans Apps Script)
+   Ne modifie aucune valeur ni formule : couleurs, polices, largeurs,
+   formats et mises en forme conditionnelles uniquement.
+========================================================= */
+
+const THEME_ = {
+  bleu: "#1D3FD8",      // bleu roi Entreprise AR
+  bleuClair: "#E8EDFD",
+  jaune: "#FFC629",     // jaune Entreprise AR
+  jauneClair: "#FFF6D9",
+  vertClair: "#E3F5EA", vert: "#137333",
+  rougeClair: "#FCE8E6", rouge: "#B3261E",
+  orangeClair: "#FFE8D1", orange: "#B45309",
+  gris: "#5F6368", grisClair: "#F3F4F6", trait: "#E3E6EC",
+  police: "Roboto"
+};
+
+function embellirClasseur() {
+  const ss = getSpreadsheet_();
+  styliserPlanning_(ss.getSheetByName(CONFIG.SHEET_PLANNING));
+  styliserRecap_(ss.getSheetByName(CONFIG.SHEET_RECAP));
+  styliserCalendrier_(ss.getSheetByName(CONFIG.SHEET_CALENDRIER));
+  return "Classeur mis en forme.";
+}
+
+function enTete_(range) {
+  range.setBackground(THEME_.bleu).setFontColor("#FFFFFF").setFontWeight("bold")
+    .setFontSize(10).setHorizontalAlignment("center").setVerticalAlignment("middle")
+    .setWrap(true);
+}
+
+/* Retire les règles conditionnelles qui touchent les colonnes [c1..c2], garde les autres. */
+function reglesHors_(sheet, c1, c2) {
+  return sheet.getConditionalFormatRules().filter(rule =>
+    rule.getRanges().every(r => r.getLastColumn() < c1 || r.getColumn() > c2)
+  );
+}
+
+function regle_(range, formule, fond, texte, gras) {
+  const b = SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formule)
+    .setBackground(fond).setRanges([range]);
+  if (texte) b.setFontColor(texte);
+  if (gras) b.setBold(true);
+  return b.build();
+}
+
+function styliserPlanning_(sh) {
+  if (!sh) return;
+  const last = Math.max(sh.getLastRow(), 2);
+  const n = last - 1;
+  const corps = sh.getRange(2, 1, n, 8);
+
+  sh.setTabColor(THEME_.bleu);
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(1);
+  sh.setHiddenGridlines(true);
+
+  enTete_(sh.getRange(1, 1, 1, 8));
+  sh.setRowHeight(1, 38);
+
+  corps.setFontFamily(THEME_.police).setFontSize(10).setVerticalAlignment("middle")
+    .setHorizontalAlignment("center").setFontColor("#1F2937")
+    .setBorder(null, null, true, null, false, true, THEME_.trait, SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(2, 6, n, 1).setHorizontalAlignment("left").setWrap(true);   // observations
+  sh.getRange(2, 8, n, 1).setFontColor(THEME_.gris).setFontSize(9);       // jour
+  sh.getRange(2, 1, n, 1).setFontWeight("bold");
+  sh.setRowHeights(2, n, 26);
+
+  sh.getRange(2, 1, n, 1).setNumberFormat("dd/mm/yyyy");
+  sh.getRange(2, 2, n, 2).setNumberFormat("HH:mm");
+  sh.getRange(2, 4, n, 1).setNumberFormat("[h]:mm");
+
+  [110, 78, 78, 78, 150, 300, 105, 100].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+
+  const rules = reglesHors_(sh, 1, 8);
+  rules.unshift(
+    regle_(corps, "=$A2=TODAY()", THEME_.bleuClair, THEME_.bleu, true),
+    regle_(corps, '=AND($B2<>"",$C2="",$A2<TODAY())', THEME_.orangeClair, THEME_.orange, true),
+    regle_(corps, '=$G2="ABSENT"', THEME_.rougeClair, THEME_.rouge),
+    regle_(corps, '=OR($G2="FETE",$G2="CHABBAT")', THEME_.jauneClair, "#7A5B00"),
+    regle_(corps, '=$G2="TRAVAIL"', THEME_.vertClair, THEME_.vert),
+    regle_(corps, "=WEEKDAY($A2,2)>=6", THEME_.grisClair, "#9AA0A6")
+  );
+  sh.setConditionalFormatRules(rules);
+
+  // Encadré « RÉCAP DU MOIS » (I1:J9) : style uniquement, fusions conservées.
+  sh.setColumnWidth(9, 170); sh.setColumnWidth(10, 130);
+  const recap = sh.getRange("I1:J9");
+  recap.setFontFamily(THEME_.police).setVerticalAlignment("middle")
+    .setBackground("#FFFFFF")
+    .setBorder(true, true, true, true, null, null, THEME_.trait, SpreadsheetApp.BorderStyle.SOLID);
+  enTete_(sh.getRange("I1:J1"));
+  sh.getRange("I2:J2").setBackground(THEME_.jaune).setFontWeight("bold").setFontColor("#1F2937");
+  sh.getRange("I3:J3").setFontSize(22).setFontWeight("bold").setFontColor(THEME_.bleu)
+    .setHorizontalAlignment("center").setNumberFormat("[h]:mm");
+  sh.getRange("I4:J4").setFontSize(8).setFontColor(THEME_.gris).setHorizontalAlignment("center");
+  sh.getRange("I5:I9").setFontColor(THEME_.gris).setFontSize(9).setFontWeight("bold");
+  sh.getRange("J5:J9").setFontWeight("bold").setFontSize(12).setHorizontalAlignment("center")
+    .setFontColor("#1F2937");
+  sh.getRange("I5:J9").setBorder(null, null, null, null, null, true, THEME_.trait, SpreadsheetApp.BorderStyle.SOLID);
+  sh.setRowHeight(3, 44);
+}
+
+function styliserRecap_(sh) {
+  if (!sh) return;
+  const last = Math.max(sh.getLastRow(), 2);
+  const cols = Math.max(sh.getLastColumn(), 7);
+  const n = last - 1;
+  const corps = sh.getRange(2, 1, n, cols);
+
+  sh.setTabColor(THEME_.jaune);
+  sh.setFrozenRows(1);
+  sh.setHiddenGridlines(true);
+  enTete_(sh.getRange(1, 1, 1, cols));
+  sh.setRowHeight(1, 38);
+
+  corps.setFontFamily(THEME_.police).setFontSize(10).setVerticalAlignment("middle")
+    .setHorizontalAlignment("center")
+    .setBorder(null, null, true, null, false, true, THEME_.trait, SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(2, 1, n, 1).setHorizontalAlignment("left").setFontWeight("bold");
+  sh.getRange(2, 2, n, 1).setNumberFormat("[h]:mm").setFontWeight("bold");
+  sh.setRowHeights(2, n, 28);
+  sh.setColumnWidth(1, 150);
+  for (let c = 2; c <= cols; c++) sh.setColumnWidth(c, 115);
+
+  sh.getBandings().forEach(b => b.remove());
+  corps.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false)
+    .setFirstRowColor("#FFFFFF").setSecondRowColor("#F8F9FB");
+
+  const rules = reglesHors_(sh, 1, cols);
+  rules.unshift(
+    regle_(corps, '=TEXT($A2,"yyyy-mm")=TEXT(TODAY(),"yyyy-mm")', THEME_.jauneClair, "#1F2937", true),
+    regle_(sh.getRange(2, 2, n, 1), "=$B2>0", THEME_.vertClair, THEME_.vert, true)
+  );
+  sh.setConditionalFormatRules(rules);
+}
+
+function styliserCalendrier_(sh) {
+  if (!sh) return;
+  const last = Math.max(sh.getLastRow(), 2);
+  const n = last - 1;
+  const corps = sh.getRange(2, 1, n, 3);
+
+  sh.setTabColor("#9AA0A6");
+  sh.setFrozenRows(1);
+  sh.setHiddenGridlines(true);
+  enTete_(sh.getRange(1, 1, 1, 3));
+  sh.setRowHeight(1, 34);
+  corps.setFontFamily(THEME_.police).setFontSize(10).setVerticalAlignment("middle")
+    .setBorder(null, null, true, null, false, true, THEME_.trait, SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(2, 1, n, 1).setNumberFormat("dd/mm/yyyy").setHorizontalAlignment("center").setFontWeight("bold");
+  sh.getRange(2, 3, n, 1).setHorizontalAlignment("center").setFontColor("#7A5B00").setFontWeight("bold");
+  sh.setColumnWidths(1, 1, 110); sh.setColumnWidth(2, 200); sh.setColumnWidth(3, 90);
+  sh.setRowHeights(2, n, 24);
+
+  const rules = reglesHors_(sh, 1, 3);
+  rules.unshift(regle_(corps, "=$A2<TODAY()", "#FFFFFF", "#9AA0A6"));
+  sh.setConditionalFormatRules(rules);
 }
