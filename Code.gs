@@ -954,3 +954,33 @@ function styliserCalendrier_(sh) {
   rules.unshift(regle_(corps, "=$A2<TODAY()", "#FFFFFF", "#9AA0A6"));
   sh.setConditionalFormatRules(rules);
 }
+
+/* =========================================================
+   RÉCAP DU MOIS (PLANNING!I1:J9) : remplace les valeurs figées par des
+   formules qui suivent le mois choisi en J2. À lancer une fois.
+========================================================= */
+function reparerRecapDuMois() {
+  const sh = getPlanning_();
+  const debut = "DATE(YEAR($J$2),MONTH($J$2),1)";
+  const fin = "EDATE(" + debut + ",1)";
+  const dansMois = "($A$2:$A>=" + debut + ")*($A$2:$A<" + fin + ")";
+  const compte = type =>
+    '=COUNTIFS($A$2:$A,">="&' + debut + ',$A$2:$A,"<"&' + fin + ',$G$2:$G,"' + type + '")';
+
+  if (!(sh.getRange("J2").getValue() instanceof Date)) {
+    const now = new Date();
+    sh.getRange("J2").setValue(new Date(now.getFullYear(), now.getMonth(), 1));
+  }
+  sh.getRange("J2").setNumberFormat("mmmm yyyy");
+
+  sh.getRange("I3").setFormula(
+    "=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)*($C$2:$C-$B$2:$B-$D$2:$D)),0)"
+  ).setNumberFormat("[h]:mm");
+  sh.getRange("J5").setFormula("=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)),0)");
+  sh.getRange("J6").setFormula(compte("ABSENT"));
+  sh.getRange("J7").setFormula(compte("FETE"));
+  sh.getRange("J8").setFormula("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=7))");
+  sh.getRange("J9").setFormula("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=1))");
+  sh.getRange("J5:J9").setNumberFormat("0");
+  return "Récap du mois réparé.";
+}
