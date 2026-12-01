@@ -959,8 +959,17 @@ function styliserCalendrier_(sh) {
    RÉCAP DU MOIS (PLANNING!I1:J9) : remplace les valeurs figées par des
    formules qui suivent le mois choisi en J2. À lancer une fois.
 ========================================================= */
+/* Les feuilles en français (et la plupart des langues hors anglais) séparent
+   les arguments par « ; ». setFormula suit la langue de la feuille. */
+function formuleLocale_(formule) {
+  const locale = String(getSpreadsheet_().getSpreadsheetLocale() || "");
+  const virgule = /^(en|ja|zh|ko|th|he|iw|hi)/i.test(locale);
+  return virgule ? formule : formule.replace(/,/g, ";");
+}
+
 function reparerRecapDuMois() {
   const sh = getPlanning_();
+  const f = formuleLocale_;
   const debut = "DATE(YEAR($J$2),MONTH($J$2),1)";
   const fin = "EDATE(" + debut + ",1)";
   const dansMois = "($A$2:$A>=" + debut + ")*($A$2:$A<" + fin + ")";
@@ -973,14 +982,14 @@ function reparerRecapDuMois() {
   }
   sh.getRange("J2").setNumberFormat("mmmm yyyy");
 
-  sh.getRange("I3").setFormula(
-    "=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)*($C$2:$C-$B$2:$B-$D$2:$D)),0)"
+  sh.getRange("I3").setFormula(f(
+    "=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)*($C$2:$C-$B$2:$B-$D$2:$D)),0)")
   ).setNumberFormat("[h]:mm");
-  sh.getRange("J5").setFormula("=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)),0)");
-  sh.getRange("J6").setFormula(compte("ABSENT"));
-  sh.getRange("J7").setFormula(compte("FETE"));
-  sh.getRange("J8").setFormula("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=7))");
-  sh.getRange("J9").setFormula("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=1))");
+  sh.getRange("J5").setFormula(f("=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)),0)"));
+  sh.getRange("J6").setFormula(f(compte("ABSENT")));
+  sh.getRange("J7").setFormula(f(compte("FETE")));
+  sh.getRange("J8").setFormula(f("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=7))"));
+  sh.getRange("J9").setFormula(f("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=1))"));
   sh.getRange("J5:J9").setNumberFormat("0");
   return "Récap du mois réparé.";
 }
