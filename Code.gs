@@ -982,10 +982,16 @@ function reparerRecapDuMois() {
   }
   sh.getRange("J2").setNumberFormat("mmmm yyyy");
 
+  // Heures lues comme texte puis converties : une cellule mal formée compte 0
+  // au lieu de faire échouer tout le total. MOD gère un départ après minuit.
+  const arrivee = "TIMEVALUE(TO_TEXT($B$2:$B))";
+  const depart = "TIMEVALUE(TO_TEXT($C$2:$C))";
+  const pause = "IF(ISNUMBER($D$2:$D),$D$2:$D,0)";
   sh.getRange("I3").setFormula(f(
-    "=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)*($C$2:$C-$B$2:$B-$D$2:$D)),0)")
+    "=ARRAYFORMULA(SUM(IFERROR(" + dansMois + "*(MOD(" + depart + "-" + arrivee + ",1)-" + pause + "),0)))")
   ).setNumberFormat("[h]:mm");
-  sh.getRange("J5").setFormula(f("=IFERROR(SUMPRODUCT(" + dansMois + "*($C$2:$C>$B$2:$B)),0)"));
+  sh.getRange("J5").setFormula(f(
+    "=ARRAYFORMULA(SUM(IFERROR(" + dansMois + "*(" + depart + ">=0)*(" + arrivee + ">=0),0)))"));
   sh.getRange("J6").setFormula(f(compte("ABSENT")));
   sh.getRange("J7").setFormula(f(compte("FETE")));
   sh.getRange("J8").setFormula(f("=SUMPRODUCT(" + dansMois + "*(WEEKDAY($A$2:$A)=7))"));
