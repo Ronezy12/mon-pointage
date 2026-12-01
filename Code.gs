@@ -41,7 +41,7 @@ function route_(action, p) {
 
   switch (action) {
     case "getEtatDuJour":
-      return { success:true, data:getEtatDuJour_() };
+      return { success:true, data:getEtatDuJour() };
     case "commencerJour":
       return { success:true, data:commencerJour_(p.heure) };
     case "terminerJour":
