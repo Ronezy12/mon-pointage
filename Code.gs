@@ -758,10 +758,14 @@ function obtenirRecapMois_(annee,mois) {
 }
 
 function parseDureeMinutes_(value) {
+  // Formats rencontrés : « 9h 27 », « 09h 45 », « 8h », « 9:27 », « 45 min ».
   const s = String(value || "").toLowerCase();
-  const h = s.match(/(\d+)\s*h/);
-  const m = s.match(/(\d+)\s*(?:min|m)(?!o)/);
-  return (h ? Number(h[1])*60 : 0) + (m ? Number(m[1]) : 0);
+  let m = s.match(/(\d+)\s*h\s*(\d{1,2})?/);
+  if (m) return Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
+  m = s.match(/(\d+):(\d{2})/);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = s.match(/(\d+)\s*min/);
+  return m ? Number(m[1]) : 0;
 }
 
 function obtenirTableauDeBord_(annee,mois) {
